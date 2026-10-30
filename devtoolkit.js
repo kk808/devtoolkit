@@ -370,7 +370,11 @@ pageOverrideButton.addEventListener("click", async event => {
       throw error;
     }
     copiedName = newestFile.name;
-    await chrome.tabs.create({ url: `http://localhost:8080/Shopping/${encodeURIComponent(copiedName)}` });
+    const response = await chrome.runtime.sendMessage({
+      type: "devtoolkit-open-override",
+      url: `http://localhost:8080/Shopping/${encodeURIComponent(copiedName)}`,
+    });
+    if (!response?.ok) throw new Error(response?.error || "The background worker did not respond.");
     pageOverrideButton.title = `Copied and opened ${copiedName}`;
     hint.textContent = `Copied and opened: ${copiedName}`;
   } catch (error) {

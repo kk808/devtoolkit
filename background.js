@@ -193,6 +193,31 @@ async function configureTab(tabId) {
   }
 }
 
+// Disabling a tab's panel closes it; re-enabling restores the toolbar toggle.
+async function closeAllPanels() {
+  const tabs = await chrome.tabs.query({});
+  const ids = tabs.map((tab) => tab.id).filter((id) => typeof id === "number");
+  if (chrome.sidePanel.close) {
+    const windowIds = [...new Set(tabs.map((tab) => tab.windowId))];
+    await Promise.allSettled(windowIds.map((windowId) => chrome.sidePanel.close({ windowId })));
+  }
+  await Promise.allSettled(ids.map((tabId) => chrome.sidePanel.setOptions({ tabId, enabled: false })));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await Promise.allSettled(ids.map((tabId) => configureTab(tabId)));
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "devtoolkit-open-override" || sender.id !== chrome.runtime.id) return;
+  (async () => {
+    if (typeof message.url !== "string" || !message.url.startsWith("http://localhost:8080/")) {
+      throw new Error("Invalid page override URL");
+    }
+    await closeAllPanels();
+    await chrome.tabs.create({ url: message.url });
+  })().then(() => sendResponse({ ok: true }), (error) => sendResponse({ ok: false, error: String(error) }));
+  return true;
+});
+
 chrome.tabs.onCreated.addListener((tab) => {
   if (typeof tab.id === "number") void configureTab(tab.id);
 });
