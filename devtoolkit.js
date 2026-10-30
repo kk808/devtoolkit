@@ -347,32 +347,10 @@ pageOverrideButton.addEventListener("click", async event => {
       pageOverrideButton.title = hint.textContent = "Destination folder saved. Click again to copy and open.";
       return;
     }
-    const sourceDirectory = source.handle;
-    const destinationDirectory = destination.handle;
-    let newestFile = null;
-    for await (const [name, entry] of sourceDirectory.entries()) {
-      if (entry.kind !== "file" || name.toLowerCase().endsWith(".crdownload")) continue;
-      const file = await entry.getFile();
-      if (!newestFile || file.lastModified > newestFile.file.lastModified) {
-        newestFile = { name, file };
-      }
-    }
-    if (!newestFile) throw new Error('No completed files were found in the "longurls" folder.');
-
-    const destinationFile = await destinationDirectory.getFileHandle(newestFile.name, { create: true });
-    const writer = await destinationFile.createWritable();
-    try {
-      await writer.write(newestFile.file);
-      await writer.close();
-    } catch (error) {
-      try { await writer.abort(); }
-      catch (abortError) { console.warn("Could not abort the incomplete page override copy", abortError); }
-      throw error;
-    }
-    copiedName = newestFile.name;
+    copiedName = await copyNewestOverrideFile(source.handle, destination.handle);
     const response = await chrome.runtime.sendMessage({
       type: "devtoolkit-open-override",
-      url: `http://localhost:8080/Shopping/${encodeURIComponent(copiedName)}`,
+      url: `${PAGE_OVERRIDE_BASE_URL}${encodeURIComponent(copiedName)}`,
     });
     if (!response?.ok) throw new Error(response?.error || "The background worker did not respond.");
     pageOverrideButton.title = `Copied and opened ${copiedName}`;

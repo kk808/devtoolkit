@@ -1,8 +1,8 @@
-importScripts("tools.js", "snapshot.js", "colour-picker.js", "form-fill.js", "layout-outline.js", "crosshair.js");
+importScripts("tools.js", "snapshot.js", "colour-picker.js", "form-fill.js", "layout-outline.js", "crosshair.js", "page-override.js");
 
 const snapshotsInProgress = new Set();
 const colourPickersInProgress = new Set();
-const formFillsInProgress = new Set();
+let pageOverrideInProgress = false;
 
 // Captures requested by the injected picker after scrolling or resizing.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -25,12 +25,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 // The worker receives commands even when no sidebar document exists.
 chrome.commands.onCommand.addListener((command, tab) => {
-  if (!["snapshot-dom", "colour-picker", "form-fill", "layout-outline"].includes(command)) return;
+  if (command === "page-override") {
+    void runPageOverrideShortcut();
+    return;
+  }
+  if (!["snapshot-dom", "colour-picker", "layout-outline"].includes(command)) return;
   const mode = "preview";
   const run = tabId => command === "colour-picker"
     ? runColourPickerShortcut(tabId)
     : command === "layout-outline" ? runLayoutOutlineShortcut(tabId)
-    : command === "form-fill" ? runFormFillShortcut(tabId)
     : runSnapshotShortcut(tabId, mode);
   if (typeof tab?.id === "number") {
     void run(tab.id);
@@ -69,33 +72,44 @@ async function runLayoutOutlineShortcut(tabId) {
   }
 }
 
-async function runFormFillShortcut(tabId) {
-  if (formFillsInProgress.has(tabId)) return;
-  formFillsInProgress.add(tabId);
+async function runPageOverrideShortcut() {
+  if (pageOverrideInProgress) return;
+  pageOverrideInProgress = true;
+  const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  const badgeTabId = activeTab?.id;
   try {
     const { toolkitEnabled = true } = await chrome.storage.local.get("toolkitEnabled");
     if (!toolkitEnabled) return;
-    const tab = await chrome.tabs.get(tabId);
-    const [activeTab] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
-    if (activeTab?.id !== tabId) return;
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      func: dismissPageTools,
-      args: [""],
-    });
-    const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: fillFormFields });
-    if (!result?.result?.ok) throw new Error("The page could not fill its form fields.");
-    await chrome.action.setBadgeText({ tabId, text: "" });
-    await chrome.action.setTitle({ tabId, title: "DevToolkit" });
+    const saved = await readSavedOverrideDirectories();
+    if (!saved.source || !saved.destination) {
+      throw new Error("Choose the source and destination folders with the Page Override button first.");
+    }
+    if (await saved.source.queryPermission({ mode: "read" }) !== "granted" ||
+        await saved.destination.queryPermission({ mode: "readwrite" }) !== "granted") {
+      // Chrome drops folder access when no extension page is open; re-granting needs a click.
+      await chrome.tabs.create({ url: chrome.runtime.getURL("page-override-grant.html") });
+      return;
+    }
+    const name = await copyNewestOverrideFile(saved.source, saved.destination);
+    await closeAllPanels();
+    await chrome.tabs.create({ url: `${PAGE_OVERRIDE_BASE_URL}${encodeURIComponent(name)}` });
+    if (typeof badgeTabId === "number") {
+      await Promise.allSettled([
+        chrome.action.setBadgeText({ tabId: badgeTabId, text: "" }),
+        chrome.action.setTitle({ tabId: badgeTabId, title: "DevToolkit" }),
+      ]);
+    }
   } catch (error) {
-    console.warn("Could not run Form Fill shortcut", error);
-    await Promise.allSettled([
-      chrome.action.setBadgeText({ tabId, text: "!" }),
-      chrome.action.setBadgeBackgroundColor({ tabId, color: "#742F14" }),
-      chrome.action.setTitle({ tabId, title: `Form Fill failed: ${error.message || String(error)}` }),
-    ]);
+    console.warn("Could not run Page Override shortcut", error);
+    if (typeof badgeTabId === "number") {
+      await Promise.allSettled([
+        chrome.action.setBadgeText({ tabId: badgeTabId, text: "!" }),
+        chrome.action.setBadgeBackgroundColor({ tabId: badgeTabId, color: "#742F14" }),
+        chrome.action.setTitle({ tabId: badgeTabId, title: `Page Override failed: ${error.message || String(error)}` }),
+      ]);
+    }
   } finally {
-    formFillsInProgress.delete(tabId);
+    pageOverrideInProgress = false;
   }
 }
 
