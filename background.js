@@ -78,6 +78,7 @@ async function runPageOverrideShortcut() {
   const [activeTab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
   const badgeTabId = activeTab?.id;
   try {
+    if (typeof badgeTabId !== "number") throw new Error("Could not find the active tab for Page Override.");
     const { toolkitEnabled = true } = await chrome.storage.local.get("toolkitEnabled");
     if (!toolkitEnabled) return;
     const saved = await readSavedOverrideDirectories();
@@ -87,12 +88,13 @@ async function runPageOverrideShortcut() {
     if (await saved.source.queryPermission({ mode: "read" }) !== "granted" ||
         await saved.destination.queryPermission({ mode: "readwrite" }) !== "granted") {
       // Chrome drops folder access when no extension page is open; re-granting needs a click.
-      await chrome.tabs.create({ url: chrome.runtime.getURL("page-override-grant.html") });
+      await closeAllPanels();
+      await chrome.tabs.update(badgeTabId, { url: chrome.runtime.getURL("page-override-grant.html") });
       return;
     }
     const name = await copyNewestOverrideFile(saved.source, saved.destination);
     await closeAllPanels();
-    await chrome.tabs.create({ url: `${PAGE_OVERRIDE_BASE_URL}${encodeURIComponent(name)}` });
+    await chrome.tabs.update(badgeTabId, { url: `${PAGE_OVERRIDE_BASE_URL}${encodeURIComponent(name)}` });
     if (typeof badgeTabId === "number") {
       await Promise.allSettled([
         chrome.action.setBadgeText({ tabId: badgeTabId, text: "" }),
@@ -226,8 +228,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (typeof message.url !== "string" || !message.url.startsWith("http://localhost:8080/")) {
       throw new Error("Invalid page override URL");
     }
+    if (typeof message.tabId !== "number") throw new Error("Could not find the active tab for Page Override.");
     await closeAllPanels();
-    await chrome.tabs.create({ url: message.url });
+    await chrome.tabs.update(message.tabId, { url: message.url });
   })().then(() => sendResponse({ ok: true }), (error) => sendResponse({ ok: false, error: String(error) }));
   return true;
 });

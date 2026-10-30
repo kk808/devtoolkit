@@ -334,6 +334,8 @@ pageOverrideButton.addEventListener("click", async event => {
   pageOverrideButton.title = "Finding the newest downloaded file...";
   hint.textContent = "Finding newest downloaded file...";
   try {
+    const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (typeof activeTab?.id !== "number") throw new Error("Could not find the active tab for Page Override.");
     if (typeof window.showDirectoryPicker !== "function") {
       throw new Error("This browser does not support folder access. Use a current version of Chrome.");
     }
@@ -350,6 +352,7 @@ pageOverrideButton.addEventListener("click", async event => {
     copiedName = await copyNewestOverrideFile(source.handle, destination.handle);
     const response = await chrome.runtime.sendMessage({
       type: "devtoolkit-open-override",
+      tabId: activeTab.id,
       url: `${PAGE_OVERRIDE_BASE_URL}${encodeURIComponent(copiedName)}`,
     });
     if (!response?.ok) throw new Error(response?.error || "The background worker did not respond.");

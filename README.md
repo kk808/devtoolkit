@@ -55,7 +55,7 @@ Use the **Download Page** button in the panel to download the active page as `pa
 
 ### Page Override
 
-Use **Page Override** to copy the most recently modified completed file from `longurls` into `Shopping`, then open `http://localhost:8080/<filename>` in a new tab. The first run asks you to choose the source folder (`longurls`), then, on the next click, the destination folder (`Shopping`); Chrome allows only one folder picker per click. Chrome remembers those folder handles for later runs. To choose different folders, Shift+click **Page Override** to clear them, then click again to re-pick. If access is revoked or the extension's stored folder access is unavailable, the button asks you to select the folders again. Chrome requires this explicit folder access; DevToolkit cannot silently access arbitrary paths on your computer.
+Use **Page Override** to copy the most recently modified completed file from `longurls` into `Shopping`, then open `http://localhost:8080/<filename>` in the current tab. The first run asks you to choose the source folder (`longurls`), then, on the next click, the destination folder (`Shopping`); Chrome allows only one folder picker per click. Chrome remembers those folder handles for later runs. To choose different folders, Shift+click **Page Override** to clear them, then click again to re-pick. If access is revoked or the extension's stored folder access is unavailable, the button asks you to select the folders again. Chrome requires this explicit folder access; DevToolkit cannot silently access arbitrary paths on your computer.
 
 ### Colour Picker
 
