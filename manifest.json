@@ -16,10 +16,6 @@
       "suggested_key": { "default": "Alt+3" },
       "description": "Pick colours from the current page"
     },
-    "page-override": {
-      "suggested_key": { "default": "Alt+4" },
-      "description": "Copy the newest downloaded page override and open it"
-    },
     "layout-outline": {
       "suggested_key": { "default": "Alt+2" },
       "description": "Toggle layout outlines on the current page"
