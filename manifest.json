@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "A collection of coding and developer tools for your browser.",
   "minimum_chrome_version": "116",
-  "permissions": ["sidePanel", "activeTab", "scripting", "tabs", "storage", "downloads"],
+  "permissions": ["sidePanel", "activeTab", "scripting", "tabs", "storage", "downloads", "windows"],
   "optional_host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
   "commands": {
@@ -31,5 +31,9 @@
     "48": "icons/panel-48.png",
     "128": "icons/panel-128.png"
   },
-  "side_panel": { "default_path": "devtoolkit.html" }
+  "side_panel": { "default_path": "devtoolkit.html" },
+  "web_accessible_resources": [{
+    "resources": ["popup.html"],
+    "matches": ["<all_urls>"]
+  }]
 }

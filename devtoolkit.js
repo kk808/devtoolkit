@@ -6,13 +6,13 @@ const formFillButton = document.getElementById("form-fill");
 const outlineButton = document.getElementById("layout-outline");
 const crosshairButton = document.getElementById("crosshair");
 const accessButton = document.getElementById("grant-access");
+const modeToggle = document.getElementById("mode-toggle");
 let pendingAccess = null;
 let toolkitEnabled = false;
 let toolBusy = false;
 let activeUrlParser = null;
 let activeColourPickerTabId = null;
 const toolkitToggle = document.getElementById("toolkit-toggle");
-const statusDot = document.getElementById("status-dot");
 const toolkitStatus = document.getElementById("toolkit-status");
 const themeToggle = document.getElementById("theme-toggle");
 
@@ -29,6 +29,24 @@ themeToggle.addEventListener("click", async () => {
   applyTheme(next);
   try { await chrome.storage.local.set({ theme: next }); }
   catch (error) { console.warn("Could not save theme", error); }
+});
+
+modeToggle.addEventListener("click", async () => {
+  modeToggle.disabled = true;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (typeof tab?.id !== "number") throw new Error("No active tab found.");
+    const response = await chrome.runtime.sendMessage({
+      type: "devtoolkit-open-popup",
+      tabId: tab.id,
+    });
+    if (!response?.ok) throw new Error(response?.error || "No response from the extension.");
+  } catch (error) {
+    console.warn("Could not open popup", error);
+    toolkitStatus.textContent = `Could not open popup: ${error.message || String(error)}`;
+  } finally {
+    modeToggle.disabled = false;
+  }
 });
 
 chrome.runtime.onMessage.addListener(message => {
@@ -78,7 +96,6 @@ async function closeActiveColourPicker() {
 }
 
 function renderEnabled() {
-  statusDot.dataset.state = toolkitEnabled ? "on" : "off";
   toolkitStatus.textContent = toolkitEnabled ? "ON" : "OFF";
   toolkitToggle.setAttribute("aria-checked", String(toolkitEnabled));
   toolkitToggle.title = toolkitEnabled ? "Disable DevToolkit" : "Enable DevToolkit";
@@ -111,6 +128,7 @@ async function loadEnabled() {
   toolkitEnabled = state.toolkitEnabled;
   renderEnabled();
   toolkitToggle.disabled = false;
+  modeToggle.hidden = false; // Show mode toggle in side panel
 }
 void loadEnabled().catch(error => {
   toolkitStatus.textContent = "Dev Toolkit status unavailable";

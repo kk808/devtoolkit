@@ -1,23 +1,31 @@
 # DevToolkit
 
-DevToolkit is a collection of coding and developer tools in a dependency-free Manifest V3 Chrome extension. Click its toolbar icon to toggle a native side panel alongside the current tab. Each tab gets its own panel instance; Chrome manages visibility and the built-in close button.
+DevToolkit is a collection of coding and developer tools in a dependency-free Manifest V3 Chrome extension. Click its toolbar icon to toggle a native side panel alongside the current tab, or switch to popup window mode for full-screen webpage capture. Each tab gets its own panel/popup instance; Chrome manages visibility and the built-in close button.
 
 ## Load in Chrome
 
 1. Use Chrome 116 or later and open `chrome://extensions`.
 2. Enable **Developer mode**.
-3. Click **Load unpacked** and select `D:\webjet\devtool`.
+3. Click **Load unpacked** and select `D:\kk808\devtoolkit`.
 4. Open Chrome's Extensions menu and pin **DevToolkit**.
-5. Visit a webpage and click the extension icon to open the panel. Click again to close it.
+5. Visit a webpage and click the extension icon to open DevToolkit in its last selected mode.
 
 Chrome controls the native panel's placement. If it appears on the left, open Chrome Settings > Appearance, find the side panel position setting, and choose the right side. Extensions cannot force this preference.
 
+## Display Modes
+
+- **Side Panel** (default): Native Chrome side panel alongside the webpage (~400px wide). Great for general tool access while keeping the webpage partially visible.
+- **Popup Window**: Floating window (420x950px, subject to screen size) that opens separately. Perfect for capturing full-screen webpages without obstruction. Click the popup button in the panel header to switch modes; use the corresponding button in the popup to return to the side panel.
+
+DevToolkit remembers the last selected mode across closing and reopening the extension and browser. Clicking the toolbar icon opens the selected mode for the current tab.
+
 ## Files
 
-- `manifest.json`: extension metadata; `sidePanel`, `activeTab`, `scripting`, and `tabs` permissions; optional website access.
-- `background.js`: configures per-tab panels, Chrome's built-in toolbar toggle, and the Snapshot DOM keyboard shortcut.
-- `devtoolkit.html` / `devtoolkit.css`: starter panel content and appearance.
-- `devtoolkit.js`: runs the panel tools on the active webpage.
+- `manifest.json`: extension metadata; `sidePanel`, `activeTab`, `scripting`, `tabs`, `windows`, and `downloads` permissions; optional website access.
+- `background.js`: configures per-tab panels, popup windows, Chrome's built-in toolbar toggle, and keyboard shortcuts.
+- `devtoolkit.html` / `devtoolkit.css`: side panel UI.
+- `popup.html` / `popup.js`: popup window UI and logic (shares styling with panel).
+- `devtoolkit.js`: side panel logic.
 - `snapshot.js`: self-contained `snapshotDOM()` function injected into the webpage.
 - `icons/`: toolbar and extension icons.
 
@@ -33,21 +41,32 @@ After this permission update, reload the extension at `chrome://extensions` and 
 
 ## Manual verification
 
-- **Download Page** saves the same DOM snapshot as `page_title_YYYYMMDD_HHMMSS.html`, using the page title and your computer's current local date and time. Titles are lowercased, spaces and unsafe filename characters become underscores, and an empty title falls back to `page`. For example: `webjet_homepage_20260923_071423.html`. It does not open a preview tab. Both tools preserve form values and readable CSS, remove scripts, event handlers, JavaScript URLs, and embedded frames/objects, and add a policy blocking script execution. Images and linked stylesheets still reference the source site; this is not a fully offline archive. Download Page follows the enable toggle and site-access flow. Repeated filenames may receive a browser-added suffix.
-
-- Use the enable switch at the top of the panel to pause DevToolkit. Snapshot DOM and Alt+1 do nothing while disabled, including when the panel is closed. The setting persists across browser restarts and is shared by all panels. Open the panel to re-enable it. This pauses the tools; it does not disable the installed extension in Chrome. Chrome still reserves its assigned keyboard shortcut.
-
-- Press **Alt+1** with the panel open and again with it closed: each press should create one snapshot of the active tab. The shortcut runs in the background worker without opening the panel. Other tabs and windows should not create snapshots.
-- If Chrome has not assigned the shortcut after reloading, open `chrome://extensions/shortcuts` and assign **Alt+1** to DevToolkit's snapshot command.
-- If a shortcut fails (for example, on a protected Chrome page), the extension icon shows **!**. Hover over it for the error. A successful shortcut clears the error badge.
-
-- Click the icon twice: the panel should open and close.
+### Side Panel Mode
+- Click the icon: the panel should open on the right side.
+- Click the icon again: the panel should close.
 - Close using Chrome's X, then click the icon: it should reopen.
 - Open the panel in tab A, switch to a new tab B: B should start with its own closed panel. Open B's panel and return to A to check independent behavior.
 - Reload a webpage and restart Chrome, then check the icon toggle again.
 - Set Chrome's side panel position to the right and confirm the webpage resizes beside the panel.
 
+### Popup Window Mode
+- With the side panel open, click the popup icon (↗) in the header: the side panel should automatically close and a separate window should open in front (420x950px, subject to screen size).
+- Close the popup using the X button or Alt+F4, then click the extension icon: the popup should reopen for the current tab.
+- Click the side-panel button in the popup header: the popup should close and the panel should open on its target tab.
+- Close the panel, then click the extension icon: the panel should reopen. Restart the browser and verify the last selected mode is retained.
+- Switch between multiple tabs, opening their popups: each tab should have its own popup window tracked and its own side panel state.
+- Close all popups for a tab, then open a new one: it should work correctly.
+- **Full-screen capture use case**: Open popup mode (panel closes automatically), maximize or position the webpage, then use Snapshot DOM to capture the full webpage without obstruction.
+
+### Common Tests
+- **Enable/Disable toggle**: The switch at the top pauses all tools and respects both side panel and popup modes. Tools remain disabled across mode switches.
+- **Press **Alt+1** with the panel open and again with it closed: each press should create one snapshot of the active tab. The shortcut runs in the background worker without opening the panel. Other tabs and windows should not create snapshots.
+- **Keyboard shortcuts**: Alt+1 (Snapshot), Alt+2 (Outline), Alt+3 (Colour Picker) work from panel, popup, or no visible UI.
+- If Chrome has not assigned the shortcut after reloading, open `chrome://extensions/shortcuts` and assign Alt+1 to DevToolkit's snapshot command.
+- If a shortcut fails (for example, on a protected Chrome page), the extension icon shows **!**. Hover over it for the error. A successful shortcut clears the error badge.
+
 API reference: https://developer.chrome.com/docs/extensions/reference/api/sidePanel
+API reference: https://developer.chrome.com/docs/extensions/reference/api/windows
 
 ### Download Page
 
