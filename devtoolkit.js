@@ -15,6 +15,21 @@ let activeColourPickerTabId = null;
 const toolkitToggle = document.getElementById("toolkit-toggle");
 const toolkitStatus = document.getElementById("toolkit-status");
 const themeToggle = document.getElementById("theme-toggle");
+// The popup window targets the active tab of the window it was opened from.
+const popupTabId = Number(new URLSearchParams(location.search).get("tabId")) || null;
+let popupTargetWindowId;
+
+async function getTargetTab() {
+  if (!popupTabId) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab;
+  }
+  if (popupTargetWindowId === undefined) {
+    popupTargetWindowId = (await chrome.tabs.get(popupTabId)).windowId;
+  }
+  const [tab] = await chrome.tabs.query({ active: true, windowId: popupTargetWindowId });
+  return tab;
+}
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -34,7 +49,18 @@ themeToggle.addEventListener("click", async () => {
 modeToggle.addEventListener("click", async () => {
   modeToggle.disabled = true;
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (popupTabId) {
+      // Open directly from the click to retain Chrome's required user gesture.
+      await chrome.sidePanel.open({ tabId: popupTabId });
+      const tab = await chrome.tabs.get(popupTabId);
+      await chrome.tabs.update(popupTabId, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+      const response = await chrome.runtime.sendMessage({ type: "devtoolkit-use-panel" });
+      if (!response?.ok) throw new Error(response?.error || "No response from the extension.");
+      window.close();
+      return;
+    }
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number") throw new Error("No active tab found.");
     const response = await chrome.runtime.sendMessage({
       type: "devtoolkit-open-popup",
@@ -42,8 +68,9 @@ modeToggle.addEventListener("click", async () => {
     });
     if (!response?.ok) throw new Error(response?.error || "No response from the extension.");
   } catch (error) {
-    console.warn("Could not open popup", error);
-    toolkitStatus.textContent = `Could not open popup: ${error.message || String(error)}`;
+      const action = popupTabId ? "switch to side panel" : "open popup";
+      console.warn(`Could not ${action}`, error);
+      toolkitStatus.textContent = `Could not ${action}: ${error.message || String(error)}`;
   } finally {
     modeToggle.disabled = false;
   }
@@ -155,7 +182,7 @@ async function closeOtherTools(keep) {
   activeColourPickerTabId = null;
   activeUrlParser = null;
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number" || !/^https?:|^file:/.test(tab.url || "")) return;
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: dismissPageTools, args: [keep || ""] });
   } catch (error) {
@@ -178,7 +205,7 @@ async function captureSnapshot(expectedTarget, mode = "preview") {
     if (!chrome.scripting?.executeScript) {
       throw new Error("Reload DevToolkit in chrome://extensions, then close and reopen this panel to activate its updated permissions.");
     }
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number") {
       throw new Error("No active webpage found.");
     }
@@ -257,7 +284,7 @@ formFillButton.addEventListener("click", async () => {
     await closeOtherTools();
     await closeActiveColourPicker();
     await closeActiveUrlParser();
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number" || !/^https?:|^file:/.test(tab.url || "")) {
       throw new Error("Open a regular webpage to fill its form fields.");
     }
@@ -287,7 +314,7 @@ outlineButton.addEventListener("click", async () => {
   renderEnabled();
   try {
     await closeOtherTools("outline");
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number" || !/^https?:|^file:/.test(tab.url || "")) {
       throw new Error("Open a regular webpage to outline its layout.");
     }
@@ -306,7 +333,7 @@ outlineButton.addEventListener("click", async () => {
 
 const syncCrosshairState = async () => {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number") return;
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -324,7 +351,7 @@ window.addEventListener("focus", () => void syncCrosshairState());
 
 window.addEventListener("keydown", event => {
   if (event.key !== "Escape" || crosshairButton.getAttribute("aria-pressed") !== "true") return;
-  void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+  void getTargetTab().then(tab => {
     if (typeof tab?.id !== "number") return;
     return chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -339,7 +366,7 @@ crosshairButton.addEventListener("click", async () => {
   renderEnabled();
   try {
     await closeOtherTools("crosshair");
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number" || !/^https?:|^file:/.test(tab.url || "")) {
       throw new Error("Open a regular webpage to use the crosshair.");
     }
@@ -409,7 +436,7 @@ async function startUrlParser(expectedTarget) {
     if (!chrome.scripting?.executeScript) {
       throw new Error("Reload DevToolkit in chrome://extensions, then close and reopen this panel to activate its updated permissions.");
     }
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (typeof tab?.id !== "number" || !tab.url) throw new Error("No active webpage found.");
     const url = new URL(tab.url);
     if (!["http:", "https:"].includes(url.protocol) ||
@@ -478,7 +505,7 @@ async function startColourPicker(expectedTarget) {
   colourButton.title = "Click a pixel on the page. Press Escape to cancel.";
   colourHint.textContent = "Click a page colour ? Esc to cancel";
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = await getTargetTab();
     if (!tab?.id) throw new Error("No active webpage found.");
     targetTab = tab;
     if (expectedTarget && (tab.id !== expectedTarget.tabId || tab.url !== expectedTarget.url)) {

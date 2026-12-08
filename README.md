@@ -24,7 +24,7 @@ DevToolkit remembers the last selected mode across closing and reopening the ext
 - `manifest.json`: extension metadata; `sidePanel`, `activeTab`, `scripting`, `tabs`, `windows`, and `downloads` permissions; optional website access.
 - `background.js`: configures per-tab panels, popup windows, Chrome's built-in toolbar toggle, and keyboard shortcuts.
 - `devtoolkit.html` / `devtoolkit.css`: side panel UI.
-- `popup.html` / `popup.js`: popup window UI and logic (shares styling with panel).
+- `popup.html`: popup window page; it loads the same `devtoolkit.js` and targets the active tab of the window it was opened from (`?tabId=`).
 - `devtoolkit.js`: side panel logic.
 - `snapshot.js`: self-contained `snapshotDOM()` function injected into the webpage.
 - `icons/`: toolbar and extension icons.

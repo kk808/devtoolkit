@@ -164,7 +164,7 @@ test("panel sends the request before it can be closed", async () => {
   };
   const source = fs.readFileSync(path.join(root, "devtoolkit.js"), "utf8")
     .split("chrome.runtime.onMessage.addListener")[0];
-  vm.runInNewContext(source, { chrome, document, console });
+  vm.runInNewContext(source, { chrome, document, console, URLSearchParams, location: { search: "" }, Number });
   await elements.get("mode-toggle").click();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].type, "devtoolkit-open-popup");
@@ -195,9 +195,9 @@ test("popup opens the panel with the click gesture and closes after saving the m
     runtime: { sendMessage: async () => { calls.push(["save"]); return { ok: true }; } },
   };
   const window = { location: { search: "?tabId=42" }, close: () => { calls.push(["close"]); } };
-  const source = fs.readFileSync(path.join(root, "popup.js"), "utf8")
+  const source = fs.readFileSync(path.join(root, "devtoolkit.js"), "utf8")
     .split("chrome.runtime.onMessage.addListener")[0];
-  vm.runInNewContext(source, { chrome, document, window, console, URLSearchParams });
+  vm.runInNewContext(source, { chrome, document, window, location: window.location, console, URLSearchParams, Number });
   const click = elements.get("mode-toggle").click();
   assert.equal(calls[0][0], "open");
   await click;
